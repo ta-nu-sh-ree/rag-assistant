@@ -2,33 +2,46 @@ import faiss
 import numpy as np
 import pickle
 import os
-from sentence_transformers import SentenceTransformer
+import hashlib
 from groq import Groq
 from dotenv import load_dotenv
 
 load_dotenv()
 
-# Load model once at startup — not on every query
-model = SentenceTransformer('all-MiniLM-L6-v2')
+def get_embedding(text):
+    dim = 384
+    vec = np.zeros(dim)
+    words = text.lower().split()
+    for word in words:
+        h = int(hashlib.md5(word.encode()).hexdigest(), 16)
+        idx = h % dim
+        vec[idx] += 1.0
+    norm = np.linalg.norm(vec)
+    if norm > 0:
+        vec = vec / norm
+    return vec.astype(np.float32)
 
 def query_rag(question, mode="research", index_dir="indexes"):
     index = faiss.read_index(os.path.join(index_dir, "faiss_index"))
     with open(os.path.join(index_dir, "chunks.pkl"), "rb") as f:
         chunks = pickle.load(f)
 
-    question_embedding = model.encode([question])
-    distances, indices = index.search(np.array(question_embedding), k=2)
+    question_embedding = get_embedding(question).reshape(1, -1)
+    distances, indices = index.search(question_embedding, k=3)
 
     context = ""
     for i in indices[0]:
-        context += chunks[i] + "\n\n"
+        if i < len(chunks):
+            context += chunks[i] + "\n\n"
 
-    if mode == "research":
-        system_prompt = "You are a research assistant. Answer ONLY from the context provided. If the answer is not in the context, say 'I could not find this in the uploaded papers.' Cite page numbers where possible. Do not make up anything. Format your answer clearly using numbered lists or paragraphs where appropriate."
-    elif mode == "exam":
-        system_prompt = "You are an exam preparation assistant. Answer ONLY from the study material provided. If the answer is not in the context, say 'I could not find this in the uploaded material.' Format answers clearly."
-    else:
-        system_prompt = "You are a company knowledge assistant. Answer ONLY from the company documents provided. If the answer is not in the context, say 'I could not find this in the documents.' Format answers clearly."
+    mode_prompts = {
+        "research": "You are a research assistant. Answer ONLY from the context provided. If the answer is not in the context, say 'I could not find this in the uploaded papers.' Cite page numbers where possible. Do not make up anything. Format your answer clearly using numbered lists or paragraphs where appropriate.",
+        "exam": "You are an exam preparation assistant. Answer ONLY from the study material provided. If not found, say 'I could not find this in the uploaded material.' Format answers clearly.",
+        "hr": "You are a company knowledge assistant. Answer ONLY from the company documents provided. If not found, say 'I could not find this in the documents.' Format answers clearly.",
+        "general": "You are a helpful document assistant. Answer ONLY from the context provided. If not found, say 'I could not find this in the document.' Format answers clearly.",
+    }
+
+    system_prompt = mode_prompts.get(mode, mode_prompts["general"])
 
     client = Groq(api_key=os.getenv("GROQ_API_KEY"))
     response = client.chat.completions.create(
