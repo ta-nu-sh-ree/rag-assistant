@@ -4,8 +4,6 @@ python-multipart
 pypdf2
 sentence-transformers
 faiss-cpu
-langchain
-langchain-openai
-langchain-community
-openai
+groq
 python-dotenv
+numpy
