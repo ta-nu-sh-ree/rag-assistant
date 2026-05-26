@@ -8,9 +8,10 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-def query_rag(question, mode="research", index_dir="indexes"):
-    model = SentenceTransformer('all-MiniLM-L6-v2')
+# Load model once at startup — not on every query
+model = SentenceTransformer('all-MiniLM-L6-v2')
 
+def query_rag(question, mode="research", index_dir="indexes"):
     index = faiss.read_index(os.path.join(index_dir, "faiss_index"))
     with open(os.path.join(index_dir, "chunks.pkl"), "rb") as f:
         chunks = pickle.load(f)

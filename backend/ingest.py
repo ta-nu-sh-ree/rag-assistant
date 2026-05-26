@@ -5,6 +5,9 @@ import pickle
 import os
 from sentence_transformers import SentenceTransformer
 
+# Load model once
+model = SentenceTransformer('all-MiniLM-L6-v2')
+
 def extract_text_from_pdf(pdf_path):
     text = ""
     with open(pdf_path, "rb") as file:
@@ -24,11 +27,6 @@ def chunk_text(text, chunk_size=150, overlap=20):
         i += chunk_size - overlap
     return chunks
 
-def create_embeddings(chunks):
-    model = SentenceTransformer('all-MiniLM-L6-v2')
-    embeddings = model.encode(chunks)
-    return embeddings
-
 def store_in_faiss(chunks, embeddings, index_dir):
     dimension = embeddings.shape[1]
     index = faiss.IndexFlatL2(dimension)
@@ -42,7 +40,7 @@ def ingest_pdf(pdf_path, index_dir):
     print(f"Ingesting: {pdf_path}")
     text = extract_text_from_pdf(pdf_path)
     chunks = chunk_text(text)
-    embeddings = create_embeddings(chunks)
+    embeddings = model.encode(chunks)
     store_in_faiss(chunks, embeddings, index_dir)
     print(f"Done. {len(chunks)} chunks indexed.")
 
