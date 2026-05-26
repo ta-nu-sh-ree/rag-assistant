@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import axios from 'axios'
 
-const BACKEND = 'http://127.0.0.1:8000'
+const BACKEND = 'https://rag-assistant-16s7.onrender.com'
 
 const MODE_LABELS = {
   research: 'Research Papers',
